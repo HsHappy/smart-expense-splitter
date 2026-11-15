@@ -1,3 +1,4 @@
+import pytest
 from fastapi.testclient import TestClient
 
 
@@ -53,6 +54,33 @@ def test_register_duplicate_email_returns_409(client: TestClient) -> None:
     )
     assert second_resp.status_code == 409
     assert "already registered" in second_resp.json()["detail"].lower()
+
+
+def test_register_handles_concurrent_race_condition_integrity_error(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sqlalchemy.exc import IntegrityError
+    from sqlalchemy.orm import Session
+
+    def fake_commit_with_integrity_error(self: Session) -> None:
+        raise IntegrityError(
+            statement="INSERT INTO users ...",
+            params={},
+            orig=Exception("duplicate key value violates unique constraint"),
+        )
+
+    monkeypatch.setattr(Session, "commit", fake_commit_with_integrity_error)
+
+    reg = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "race@example.com",
+            "display_name": "Racer",
+            "password": "Password123!",
+        },
+    )
+    assert reg.status_code == 409
+    assert "already registered" in reg.json()["detail"].lower()
 
 
 def test_login_wrong_password_returns_401(client: TestClient) -> None:

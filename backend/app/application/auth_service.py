@@ -1,4 +1,5 @@
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.infrastructure.db.models import User
@@ -42,7 +43,13 @@ class AuthService:
             password_hash=hashed_pw,
         )
         self.db.add(user)
-        self.db.commit()
+        try:
+            self.db.commit()
+        except IntegrityError as err:
+            self.db.rollback()
+            raise EmailAlreadyExistsError(
+                f"Email '{normalized_email}' is already registered"
+            ) from err
         self.db.refresh(user)
         return user
 
