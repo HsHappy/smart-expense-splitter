@@ -51,7 +51,7 @@ jobs:
       - name: Type check with mypy
         working-directory: ./backend
         run: |
-          mypy app
+          mypy app tests
 
       - name: Run tests with coverage
         working-directory: ./backend
