@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.auth import router as auth_router
 from app.api.expenses import router as expenses_router
 from app.api.groups import router as groups_router
+from app.api.settlements import router as settlements_router
 
 DEFAULT_ALLOWED_ORIGINS = ["http://localhost:5173", "http://localhost:3000"]
 
@@ -31,6 +32,7 @@ app.add_middleware(
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(groups_router, prefix="/api/v1")
 app.include_router(expenses_router, prefix="/api/v1")
+app.include_router(settlements_router, prefix="/api/v1")
 
 
 @app.get("/health")

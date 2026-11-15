@@ -218,3 +218,36 @@ class GroupBalancesResponse(BaseModel):
     members: list[MemberBalanceResponse] = Field(default_factory=list)
     simplified_transfers: list[TransferSuggestionResponse] = Field(default_factory=list)
     pending_settlements_count: int = 0
+
+
+class SettlementCreateRequest(BaseModel):
+    """Payload for creating a pending settlement payment."""
+
+    to_user_id: int = Field(gt=0)
+    amount_kurus: int = Field(gt=0)
+    note: str | None = Field(default=None, max_length=255)
+
+    @field_validator("note")
+    @classmethod
+    def clean_note(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        cleaned = v.strip()
+        return cleaned if cleaned else None
+
+
+class SettlementResponse(BaseModel):
+    """Public settlement response schema."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    group_id: int
+    from_user_id: int
+    to_user_id: int
+    amount_kurus: int
+    status: str
+    note: str | None = None
+    created_at: datetime
+    updated_at: datetime
+    has_existing_pending_warning: bool = False
