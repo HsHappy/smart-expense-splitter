@@ -35,6 +35,15 @@ class NonZeroBalanceError(Exception):
     """Raised when a member attempts to leave a group with non-zero net balance."""
 
 
+def lock_group_for_update(db: Session, group_id: int) -> Group | None:
+    """Acquire a row-level exclusive lock on the Group row (SELECT ... FOR UPDATE).
+
+    Serializes concurrent leave operations, expense creations, and settlement
+    confirmations against balance calculation and state changes.
+    """
+    return db.scalar(select(Group).where(Group.id == group_id).with_for_update())
+
+
 class GroupService:
     """Service handling group lifecycle, invites, and membership."""
 
@@ -166,7 +175,15 @@ class GroupService:
         return group
 
     def leave_group(self, group_id: int, user_id: int) -> None:
-        """Allow an active member to leave only if their net balance is zero."""
+        """Allow an active member to leave only if their net balance is zero.
+
+        Locks the group row via SELECT ... FOR UPDATE to ensure no concurrent
+        expense or settlement operations alter member balances during the check.
+        """
+        group = lock_group_for_update(self.db, group_id)
+        if not group:
+            raise GroupNotFoundError("Group not found")
+
         membership = self.db.scalar(
             select(GroupMember).where(
                 GroupMember.group_id == group_id,
@@ -179,6 +196,7 @@ class GroupService:
 
         balance = self.get_member_balance(group_id, user_id)
         if balance != 0:
+            self.db.rollback()
             raise NonZeroBalanceError(f"Cannot leave group with non-zero balance ({balance} kuruş)")
 
         membership.left_at = datetime.now(UTC)

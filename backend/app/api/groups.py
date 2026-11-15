@@ -139,6 +139,11 @@ def leave_group(
     service = GroupService(db)
     try:
         service.leave_group(group_id=group_id, user_id=current_user.id)
+    except GroupNotFoundError as err:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Group not found",
+        ) from err
     except GroupAccessDeniedError as err:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

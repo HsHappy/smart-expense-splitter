@@ -1,6 +1,7 @@
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
@@ -260,3 +261,49 @@ def test_leave_group_non_member_returns_403(client: TestClient) -> None:
     # Stranger attempts to leave group they are not in -> 403 Forbidden
     leave_resp = client.delete(f"/api/v1/groups/{group_id}/members/me", headers=headers2)
     assert leave_resp.status_code == 403
+
+
+def test_leave_group_uses_for_update_row_lock(client: TestClient) -> None:
+    from sqlalchemy import select
+    from sqlalchemy.exc import OperationalError
+
+    from app.application.group_service import lock_group_for_update
+    from app.infrastructure.db.models import Group
+    from tests.conftest import TestingSessionLocal
+
+    _user1, headers1 = create_authenticated_user(client, "lock_owner@example.com", "Owner")
+    _user2, headers2 = create_authenticated_user(client, "lock_member@example.com", "Member")
+
+    group_resp = client.post("/api/v1/groups", json={"name": "Lock Test Group"}, headers=headers1)
+    group_id = group_resp.json()["id"]
+
+    invite_resp = client.post(f"/api/v1/groups/{group_id}/invites", headers=headers1)
+    client.post("/api/v1/groups/join", json={"code": invite_resp.json()["code"]}, headers=headers2)
+
+    # Session A acquires FOR UPDATE lock on the group row
+    session_a = TestingSessionLocal()
+    session_b = TestingSessionLocal()
+    try:
+        locked_group = lock_group_for_update(session_a, group_id)
+        assert locked_group is not None
+        assert locked_group.id == group_id
+
+        # Concurrent session B attempting lock with NOWAIT must raise OperationalError
+        with pytest.raises(OperationalError):
+            session_b.execute(
+                select(Group).where(Group.id == group_id).with_for_update(nowait=True)
+            )
+    finally:
+        session_b.close()
+        session_a.rollback()
+        session_a.close()
+
+    # Now that the lock is released, leave_group executes successfully
+    leave_resp = client.delete(f"/api/v1/groups/{group_id}/members/me", headers=headers2)
+    assert leave_resp.status_code == 204
+
+
+def test_leave_nonexistent_group_returns_404(client: TestClient) -> None:
+    _user, headers = create_authenticated_user(client, "ghost@example.com", "Ghost")
+    leave_resp = client.delete("/api/v1/groups/999999/members/me", headers=headers)
+    assert leave_resp.status_code == 404
