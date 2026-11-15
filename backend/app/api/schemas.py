@@ -3,6 +3,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.domain.money import SplitType
+
 EMAIL_REGEX = re.compile(r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$")
 
 
@@ -116,3 +118,103 @@ class GroupJoinRequest(BaseModel):
     """Payload for joining a group via invite code."""
 
     code: str = Field(min_length=1, max_length=64)
+
+
+class ExpenseParticipantInput(BaseModel):
+    """Participant share input for expense split allocation."""
+
+    user_id: int = Field(gt=0)
+    value: int | None = None
+
+
+class ExpenseCreateRequest(BaseModel):
+    """Payload for creating a new expense in a group."""
+
+    title: str = Field(min_length=1, max_length=200)
+    total_amount_kurus: int = Field(gt=0)
+    paid_by_user_id: int = Field(gt=0)
+    split_type: SplitType
+    participants: list[ExpenseParticipantInput] = Field(min_length=1)
+
+    @field_validator("title")
+    @classmethod
+    def validate_title(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not cleaned:
+            raise ValueError("Expense title cannot be empty")
+        return cleaned
+
+
+class ExpenseUpdateRequest(BaseModel):
+    """Payload for updating (reversing + replacing) an expense in a group."""
+
+    title: str = Field(min_length=1, max_length=200)
+    total_amount_kurus: int = Field(gt=0)
+    paid_by_user_id: int = Field(gt=0)
+    split_type: SplitType
+    participants: list[ExpenseParticipantInput] = Field(min_length=1)
+
+    @field_validator("title")
+    @classmethod
+    def validate_title(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not cleaned:
+            raise ValueError("Expense title cannot be empty")
+        return cleaned
+
+
+class ExpenseSplitResponse(BaseModel):
+    """Response schema for a single participant's share in an expense."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    expense_id: int
+    user_id: int
+    share_amount_kurus: int
+    created_at: datetime
+
+
+class ExpenseResponse(BaseModel):
+    """Public expense response schema representing an immutable ledger entry."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    group_id: int
+    paid_by_user_id: int
+    created_by_user_id: int
+    title: str
+    total_amount_kurus: int
+    currency: str = "TRY"
+    split_type: str
+    entry_type: str
+    reverses_expense_id: int | None = None
+    created_at: datetime
+    splits: list[ExpenseSplitResponse] = Field(default_factory=list)
+    is_reversed: bool = False
+
+
+class TransferSuggestionResponse(BaseModel):
+    """Bilateral transfer suggestion for debt simplification."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    from_user_id: int
+    to_user_id: int
+    amount_kurus: int
+
+
+class MemberBalanceResponse(BaseModel):
+    """Net balance in kuruş for an individual group member."""
+
+    user_id: int
+    net_balance_kurus: int
+
+
+class GroupBalancesResponse(BaseModel):
+    """Net balances, simplified debt transfers, and pending settlement count for a group."""
+
+    members: list[MemberBalanceResponse] = Field(default_factory=list)
+    simplified_transfers: list[TransferSuggestionResponse] = Field(default_factory=list)
+    pending_settlements_count: int = 0

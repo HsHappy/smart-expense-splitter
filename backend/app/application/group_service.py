@@ -44,6 +44,75 @@ def lock_group_for_update(db: Session, group_id: int) -> Group | None:
     return db.scalar(select(Group).where(Group.id == group_id).with_for_update())
 
 
+def compute_group_balances(db: Session, group_id: int) -> dict[int, int]:
+    """Compute net balance in kuruş for all members of a group."""
+    all_members = db.scalars(select(GroupMember).where(GroupMember.group_id == group_id)).all()
+    member_ids = [m.user_id for m in all_members]
+    if not member_ids:
+        return {}
+
+    expenses = db.scalars(
+        select(Expense).options(selectinload(Expense.splits)).where(Expense.group_id == group_id)
+    ).all()
+
+    settlements = db.scalars(
+        select(Settlement).where(
+            Settlement.group_id == group_id,
+            Settlement.status == "CONFIRMED",
+        )
+    ).all()
+
+    if not expenses and not settlements:
+        return {m: 0 for m in member_ids}
+
+    entries: list[LedgerEntry] = []
+    for exp in expenses:
+        is_reversal = exp.entry_type == "REVERSAL"
+        total = -abs(exp.total_amount_kurus) if is_reversal else exp.total_amount_kurus
+        splits = [
+            LedgerSplit(
+                user_id=s.user_id,
+                share_amount_kurus=-abs(s.share_amount_kurus)
+                if is_reversal
+                else s.share_amount_kurus,
+            )
+            for s in exp.splits
+        ]
+        entries.append(
+            LedgerEntry(
+                expense_id=exp.id,
+                entry_type="REVERSAL" if is_reversal else "EXPENSE",
+                paid_by_user_id=exp.paid_by_user_id,
+                total_amount_kurus=total,
+                splits=splits,
+            )
+        )
+
+    confirmed = [
+        ConfirmedSettlement(
+            from_user_id=s.from_user_id,
+            to_user_id=s.to_user_id,
+            amount_kurus=s.amount_kurus,
+        )
+        for s in settlements
+    ]
+
+    extra_ids: set[int] = set()
+    for e in entries:
+        extra_ids.add(e.paid_by_user_id)
+        for sp in e.splits:
+            extra_ids.add(sp.user_id)
+    for cs in confirmed:
+        extra_ids.add(cs.from_user_id)
+        extra_ids.add(cs.to_user_id)
+
+    all_unique_ids = list(
+        dict.fromkeys(member_ids + [uid for uid in extra_ids if uid not in member_ids])
+    )
+
+    return compute_net_balances(all_unique_ids, entries, confirmed)
+
+
 class GroupService:
     """Service handling group lifecycle, invites, and membership."""
 
@@ -211,66 +280,5 @@ class GroupService:
         if user_id not in member_ids:
             raise GroupAccessDeniedError("User is not a member of this group")
 
-        expenses = self.db.scalars(
-            select(Expense)
-            .options(selectinload(Expense.splits))
-            .where(Expense.group_id == group_id)
-        ).all()
-
-        settlements = self.db.scalars(
-            select(Settlement).where(
-                Settlement.group_id == group_id,
-                Settlement.status == "CONFIRMED",
-            )
-        ).all()
-
-        if not expenses and not settlements:
-            return 0
-
-        entries: list[LedgerEntry] = []
-        for exp in expenses:
-            is_reversal = exp.entry_type == "REVERSAL"
-            total = -abs(exp.total_amount_kurus) if is_reversal else exp.total_amount_kurus
-            splits = [
-                LedgerSplit(
-                    user_id=s.user_id,
-                    share_amount_kurus=-abs(s.share_amount_kurus)
-                    if is_reversal
-                    else s.share_amount_kurus,
-                )
-                for s in exp.splits
-            ]
-            entries.append(
-                LedgerEntry(
-                    expense_id=exp.id,
-                    entry_type="REVERSAL" if is_reversal else "EXPENSE",
-                    paid_by_user_id=exp.paid_by_user_id,
-                    total_amount_kurus=total,
-                    splits=splits,
-                )
-            )
-
-        confirmed = [
-            ConfirmedSettlement(
-                from_user_id=s.from_user_id,
-                to_user_id=s.to_user_id,
-                amount_kurus=s.amount_kurus,
-            )
-            for s in settlements
-        ]
-
-        extra_ids: set[int] = set()
-        for e in entries:
-            extra_ids.add(e.paid_by_user_id)
-            for sp in e.splits:
-                extra_ids.add(sp.user_id)
-        for cs in confirmed:
-            extra_ids.add(cs.from_user_id)
-            extra_ids.add(cs.to_user_id)
-
-        all_unique_ids = list(
-            dict.fromkeys(member_ids + [uid for uid in extra_ids if uid not in member_ids])
-        )
-
-        balances = compute_net_balances(all_unique_ids, entries, confirmed)
+        balances = compute_group_balances(self.db, group_id)
         return balances.get(user_id, 0)
