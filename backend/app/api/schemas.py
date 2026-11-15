@@ -54,3 +54,65 @@ class UserResponse(BaseModel):
     display_name: str
     created_at: datetime
     updated_at: datetime
+
+
+class GroupCreateRequest(BaseModel):
+    """Payload for creating an expense group."""
+
+    name: str = Field(min_length=1, max_length=100)
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not cleaned:
+            raise ValueError("Group name cannot be empty")
+        return cleaned
+
+
+class GroupMemberResponse(BaseModel):
+    """Public membership info for a group."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    group_id: int
+    user_id: int
+    role: str
+    joined_at: datetime
+    left_at: datetime | None = None
+
+
+class GroupResponse(BaseModel):
+    """Group details including member list."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    created_by_user_id: int
+    created_at: datetime
+    members: list[GroupMemberResponse] = Field(default_factory=list)
+
+
+class GroupInviteCreateRequest(BaseModel):
+    """Optional payload for creating a shareable group invite."""
+
+    expires_in_days: int | None = Field(default=7, ge=1, le=365)
+
+
+class GroupInviteResponse(BaseModel):
+    """Shareable group invite response."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    code: str
+    expires_at: datetime | None = None
+    group_id: int
+    created_at: datetime
+
+
+class GroupJoinRequest(BaseModel):
+    """Payload for joining a group via invite code."""
+
+    code: str = Field(min_length=1, max_length=64)
