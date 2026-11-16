@@ -10,8 +10,10 @@ from app.api.schemas import (
     ExpenseResponse,
     ExpenseUpdateRequest,
     GroupBalancesResponse,
+    MemberBalanceResponse,
     TransferSuggestionResponse,
 )
+from app.application.dtos import ExpenseParticipantInputDTO
 from app.application.expense_service import (
     ExpenseAccessDeniedError,
     ExpenseAlreadyReversedError,
@@ -45,6 +47,9 @@ def create_expense(
 ) -> ExpenseResponse:
     """Create a new expense entry with deterministic split allocation."""
     service = ExpenseService(db)
+    participant_dtos = [
+        ExpenseParticipantInputDTO(user_id=p.user_id, value=p.value) for p in payload.participants
+    ]
     try:
         expense = service.create_expense(
             group_id=group_id,
@@ -53,7 +58,7 @@ def create_expense(
             total_amount_kurus=payload.total_amount_kurus,
             paid_by_user_id=payload.paid_by_user_id,
             split_type=payload.split_type,
-            participants=payload.participants,
+            participants=participant_dtos,
         )
     except ExpenseAccessDeniedError as err:
         raise HTTPException(
@@ -199,6 +204,9 @@ def update_expense(
 ) -> ExpenseResponse:
     """Atomically reverse the original expense and insert replacement expense."""
     service = ExpenseService(db)
+    participant_dtos = [
+        ExpenseParticipantInputDTO(user_id=p.user_id, value=p.value) for p in payload.participants
+    ]
     try:
         new_expense = service.update_expense(
             group_id=group_id,
@@ -208,7 +216,7 @@ def update_expense(
             total_amount_kurus=payload.total_amount_kurus,
             paid_by_user_id=payload.paid_by_user_id,
             split_type=payload.split_type,
-            participants=payload.participants,
+            participants=participant_dtos,
         )
     except ExpenseAccessDeniedError as err:
         raise HTTPException(
@@ -268,7 +276,10 @@ def get_group_balances(
         ) from err
 
     return GroupBalancesResponse(
-        members=member_balances,
+        members=[
+            MemberBalanceResponse(user_id=m.user_id, net_balance_kurus=m.net_balance_kurus)
+            for m in member_balances
+        ],
         simplified_transfers=[TransferSuggestionResponse.model_validate(t) for t in transfers],
         pending_settlements_count=pending_count,
     )

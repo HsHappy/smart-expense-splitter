@@ -14,7 +14,7 @@ import {
   GroupMemberResponse,
   SettlementResponse,
 } from '../types/api';
-import { formatKurusToTl, parseTlToKurus } from '../utils/money';
+import { formatKurusInput, formatKurusToTl, parseTlToKurus } from '../utils/money';
 
 interface SettlementsPanelProps {
   groupId: number;
@@ -43,7 +43,7 @@ export const SettlementsPanel: React.FC<SettlementsPanelProps> = ({
     initialToUserId || (eligibleRecipients[0]?.user_id ?? 0)
   );
   const [amountStr, setAmountStr] = useState<string>(
-    initialAmountKurus ? (initialAmountKurus / 100).toFixed(2).replace('.', ',') : ''
+    initialAmountKurus ? formatKurusInput(initialAmountKurus) : ''
   );
   const [note, setNote] = useState<string>('');
 
@@ -56,10 +56,7 @@ export const SettlementsPanel: React.FC<SettlementsPanelProps> = ({
       setToUserId(initialToUserId);
     }
     if (initialAmountKurus) {
-      const abs = Math.abs(initialAmountKurus);
-      const tl = Math.floor(abs / 100);
-      const cents = (abs % 100).toString().padStart(2, '0');
-      setAmountStr(`${tl},${cents}`);
+      setAmountStr(formatKurusInput(initialAmountKurus));
     }
   }, [initialToUserId, initialAmountKurus]);
 

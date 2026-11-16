@@ -13,6 +13,19 @@ export function formatKurusToTl(kurus: number): string {
   return `${sign}${tl},${centsStr} TL`;
 }
 
+/**
+ * Format kuruş as an input field string (e.g. "12,50" or "-12,50") using pure integer arithmetic.
+ * Never multiplies or divides by floating point numbers!
+ */
+export function formatKurusInput(kurus: number): string {
+  const isNegative = kurus < 0;
+  const absKurus = Math.abs(Math.round(kurus));
+  const tl = Math.floor(absKurus / 100);
+  const cents = (absKurus % 100).toString().padStart(2, '0');
+  const sign = isNegative ? '-' : '';
+  return `${sign}${tl},${cents}`;
+}
+
 export function parseTlToKurus(raw: string): number | null {
   if (!raw) return null;
   const trimmed = raw.trim();

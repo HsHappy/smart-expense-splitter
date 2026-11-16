@@ -4,7 +4,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from app.api.schemas import ExpenseParticipantInput, MemberBalanceResponse
+from app.application.dtos import ExpenseParticipantInputDTO, MemberBalanceDTO
 from app.application.group_service import (
     GroupNotFoundError,
     compute_group_balances,
@@ -79,7 +79,7 @@ class ExpenseService:
         total_amount_kurus: int,
         paid_by_user_id: int,
         split_type: SplitType,
-        participants: list[ExpenseParticipantInput],
+        participants: list[ExpenseParticipantInputDTO],
     ) -> Expense:
         """Create a new expense entry with deterministic split allocation."""
         ensure_active_group_member(self.db, group_id, creator_id)
@@ -230,7 +230,7 @@ class ExpenseService:
         total_amount_kurus: int,
         paid_by_user_id: int,
         split_type: SplitType,
-        participants: list[ExpenseParticipantInput],
+        participants: list[ExpenseParticipantInputDTO],
     ) -> Expense:
         """Atomically reverse the original expense and create a replacement expense."""
         ensure_active_group_member(self.db, group_id, user_id)
@@ -350,7 +350,7 @@ class ExpenseService:
 
     def get_group_balances(
         self, group_id: int, user_id: int
-    ) -> tuple[list[MemberBalanceResponse], list[TransferSuggestion], int]:
+    ) -> tuple[list[MemberBalanceDTO], list[TransferSuggestion], int]:
         """Compute net balances, minimum cash-flow simplified transfers, and pending settlements."""
         ensure_active_group_member(self.db, group_id, user_id)
 
@@ -363,7 +363,7 @@ class ExpenseService:
         ).all()
 
         member_balances = [
-            MemberBalanceResponse(user_id=m.user_id, net_balance_kurus=balances.get(m.user_id, 0))
+            MemberBalanceDTO(user_id=m.user_id, net_balance_kurus=balances.get(m.user_id, 0))
             for m in active_members
         ]
 

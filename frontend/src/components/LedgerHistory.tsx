@@ -14,7 +14,7 @@ import {
   GroupMemberResponse,
   SplitType,
 } from '../types/api';
-import { formatKurusToTl, parseTlToKurus } from '../utils/money';
+import { formatKurusInput, formatKurusToTl, parseTlToKurus } from '../utils/money';
 
 interface LedgerHistoryProps {
   groupId: number;
@@ -84,10 +84,7 @@ export const LedgerHistory: React.FC<LedgerHistoryProps> = ({
   const openEditModal = (exp: ExpenseResponse) => {
     setEditingExpense(exp);
     setEditTitle(exp.title);
-    const abs = Math.abs(exp.total_amount_kurus);
-    const tl = Math.floor(abs / 100);
-    const cents = (abs % 100).toString().padStart(2, '0');
-    setEditAmountStr(`${tl},${cents}`);
+    setEditAmountStr(formatKurusInput(exp.total_amount_kurus));
     setEditPaidBy(exp.paid_by_user_id);
     const splitType = (exp.split_type as SplitType) || 'EQUAL';
     setEditSplitType(splitType);
@@ -96,10 +93,7 @@ export const LedgerHistory: React.FC<LedgerHistoryProps> = ({
     const initialValues: Record<number, string> = {};
     for (const s of exp.splits) {
       if (splitType === 'EXACT') {
-        const sAbs = Math.abs(s.share_amount_kurus);
-        const sTl = Math.floor(sAbs / 100);
-        const sCents = (sAbs % 100).toString().padStart(2, '0');
-        initialValues[s.user_id] = `${sTl},${sCents}`;
+        initialValues[s.user_id] = formatKurusInput(s.share_amount_kurus);
       } else if (splitType === 'PERCENTAGE' && exp.total_amount_kurus > 0) {
         const pct = (s.share_amount_kurus / exp.total_amount_kurus) * 100;
         initialValues[s.user_id] = pct.toFixed(2);

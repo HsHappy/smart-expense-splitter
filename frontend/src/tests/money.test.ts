@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatKurusToTl, parseTlToKurus } from '../utils/money';
+import { formatKurusInput, formatKurusToTl, parseTlToKurus } from '../utils/money';
 
 describe('formatKurusToTl', () => {
   it('formats positive kurus to Turkish Lira with comma decimal', () => {
@@ -11,6 +11,20 @@ describe('formatKurusToTl', () => {
   it('formats negative kurus to Turkish Lira cleanly', () => {
     expect(formatKurusToTl(-15050)).toBe('-150,50 TL');
     expect(formatKurusToTl(-5)).toBe('-0,05 TL');
+  });
+});
+
+describe('formatKurusInput', () => {
+  it('formats positive kurus to input field string with comma decimal and no unit', () => {
+    expect(formatKurusInput(96000)).toBe('960,00');
+    expect(formatKurusInput(1050)).toBe('10,50');
+    expect(formatKurusInput(5)).toBe('0,05');
+    expect(formatKurusInput(0)).toBe('0,00');
+  });
+
+  it('formats negative kurus with leading minus sign', () => {
+    expect(formatKurusInput(-15050)).toBe('-150,50');
+    expect(formatKurusInput(-5)).toBe('-0,05');
   });
 });
 
