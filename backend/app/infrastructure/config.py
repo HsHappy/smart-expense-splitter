@@ -31,6 +31,8 @@ class Settings(BaseSettings):
     llm_provider: str = "fallback"
     llm_api_key: str = ""
     llm_model: str = ""
+    llm_base_url: str = ""
+    llm_timeout_seconds: float = 10.0
 
     @property
     def effective_jwt_secret_key(self) -> str:

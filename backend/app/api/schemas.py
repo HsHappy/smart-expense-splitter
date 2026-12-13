@@ -251,3 +251,17 @@ class SettlementResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     has_existing_pending_warning: bool = False
+
+
+class ExpenseParseRequest(BaseModel):
+    """Payload for natural-language expense parsing preview."""
+
+    text: str = Field(min_length=1, max_length=2000)
+
+    @field_validator("text")
+    @classmethod
+    def validate_text(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not cleaned:
+            raise ValueError("Parse text cannot be empty")
+        return cleaned

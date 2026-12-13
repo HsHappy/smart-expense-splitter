@@ -3,9 +3,10 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, get_db
+from app.api.deps import get_current_user, get_db, get_expense_parser
 from app.api.schemas import (
     ExpenseCreateRequest,
+    ExpenseParseRequest,
     ExpenseResponse,
     ExpenseUpdateRequest,
     GroupBalancesResponse,
@@ -20,6 +21,12 @@ from app.application.expense_service import (
     InvalidSplitError,
 )
 from app.application.group_service import GroupNotFoundError
+from app.application.parser_service import (
+    ExpenseDraft,
+    ExpenseParser,
+    ParserAccessDeniedError,
+    ParserService,
+)
 from app.infrastructure.db.models import User
 
 router = APIRouter(prefix="/groups", tags=["expenses"])
@@ -65,6 +72,38 @@ def create_expense(
         ) from err
 
     return ExpenseResponse.model_validate(expense)
+
+
+@router.post(
+    "/{group_id}/expenses/parse",
+    response_model=ExpenseDraft,
+    status_code=status.HTTP_200_OK,
+)
+async def parse_expense(
+    group_id: int,
+    payload: ExpenseParseRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+    parser: Annotated[ExpenseParser, Depends(get_expense_parser)],
+) -> ExpenseDraft:
+    """Parse a natural-language expense sentence into a non-persisted ExpenseDraft preview."""
+    service = ParserService(db=db, parser=parser)
+    try:
+        return await service.parse_expense(
+            group_id=group_id,
+            user_id=current_user.id,
+            text=payload.text,
+        )
+    except (ExpenseAccessDeniedError, ParserAccessDeniedError) as err:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Not an active member of this group",
+        ) from err
+    except GroupNotFoundError as err:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Group not found",
+        ) from err
 
 
 @router.get(
