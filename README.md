@@ -1,6 +1,6 @@
 # Smart Expense Splitter (Akıllı Masraf ve Borç Sadeleştirici)
 
-[![CI](https://github.com/Sabahattin/ai-based-development-lecture-project/actions/workflows/ci.yml/badge.svg)](https://github.com/Sabahattin/ai-based-development-lecture-project/actions/workflows/ci.yml)
+[![CI](https://github.com/HsHappy/smart-expense-splitter/actions/workflows/ci.yml/badge.svg)](https://github.com/HsHappy/smart-expense-splitter/actions/workflows/ci.yml)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/downloads/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg)](https://fastapi.tiangolo.com)
 [![React](https://img.shields.io/badge/React-18.3-61DAFB.svg)](https://react.dev)
@@ -12,7 +12,7 @@
 > **Yapay Zeka Tabanlı Yazılım Geliştirme Dersi Dönem Projesi** ([Ders Rehberi](course-guide.md))  
 > **Ekip:** 2 Geliştirici  
 > **Mimari:** Katmanlı Mimari (Clean / Layered Architecture) + API-First REST + React SPA  
-> **Kalite Güvencesi:** %92+ Test Kapsamı (79 Backend + 20 Frontend Testi, Toplam 99 Test), Sıfır Lint/Tip Hatası, SonarQube A Kalite Standardı
+> **Kalite Güvencesi:** %92+ Test Kapsamı (79 Backend + 22 Frontend Testi, Toplam 101 Test), Sıfır Lint/Tip Hatası, SonarQube A Kalite Standardı
 
 ---
 
@@ -67,6 +67,7 @@ Uygulama, bağımlılık yönünün dıştan içe aktığı katı katmanlı mima
                        ▼
 ┌──────────────────────────────────────────────┐
 │  Application Layer (Use Cases & Ports)       │
+│  - app/application/dtos.py                   │
 │  - app/application/expense_service.py        │
 │  - app/application/group_service.py          │
 │  - app/application/settlement_service.py     │
@@ -174,7 +175,7 @@ Geliştirme sürecinde karşılaşılan kritik teknik engeller ve uygulanan mima
 
 1. **Kayan Nokta Hataları ve Küsurat Kuruş Dağıtımı:**
    - *Sorun:* Finansal hesaplamalarda `float` kullanıldığında $0.1 + 0.2 \neq 0.3$ gibi hassasiyet kaybı oluşur. 100 TL'nin 3 kişiye bölünmesinde (33.333...) kaybolan 1 kuruş defter dengesini bozar.
-   - *Çözüm:* Tüm para birimleri tamsayı kuruş (`int`) olarak tanımlandı. `split_amount` fonksiyonunda $r = \text{tutar} \pmod n$ kalan kuruşu, katılımcıların deterministik `user_id` sırasına göre ilk $r$ kişiye $+1$ kuruş eklenerek paylaştırıldı. $\sum \text{paylar} == \text{toplam}$ değişmezi zorunlu kılındı.
+   - *Çözüm:* Tüm para birimleri tamsayı kuruş (`int`) olarak tanımlandı. `allocate_splits` fonksiyonunda $r = \text{tutar} \pmod n$ kalan kuruşu, katılımcıların deterministik `user_id` sırasına göre ilk $r$ kişiye $+1$ kuruş eklenerek paylaştırıldı. $\sum \text{paylar} == \text{toplam}$ değişmezi zorunlu kılındı.
 
 2. **Gruptan Ayrılmada Eşzamanlılık ve Yetim Borç Riski:**
    - *Sorun:* Kullanıcı gruptan ayrılma (`leave_group`) isteği gönderirken eşzamanlı bir harcama veya ödeme kaydı eklenirse, üyenin net bakiyesi sıfır görünmesine rağmen arkada borç kalabilirdi.
@@ -190,7 +191,7 @@ Geliştirme sürecinde karşılaşılan kritik teknik engeller ve uygulanan mima
 
 5. **Frontend-Backend `EQUAL` Bölüşüm Sözleşmesi Uyumu:**
    - *Sorun:* Harcama güncelleme (edit) ekranında eşit bölüşümlü harcamalar için katılımcı paylarının istemciden kuruş olarak mı yoksa boş mu gönderileceği konusunda API sözleşmesi uyuşmazlığı yaşandı.
-   - *Çözüm:* Pydantic şemasında ve React form bileşeninde `EQUAL` tipi için katılımcı listesinin `share_amount_kurus=None` olarak gönderilmesi, sunucu tarafında deterministik yeniden hesaplama standardı getirilerek sözleşme birliği sağlandı.
+   - *Çözüm:* Pydantic şemasında ve React form bileşeninde `EQUAL` tipi için katılımcı listesinin `value=None` olarak gönderilmesi, sunucu tarafında deterministik yeniden hesaplama standardı getirilerek sözleşme birliği sağlandı.
 
 ---
 
@@ -206,10 +207,10 @@ Tüm yığını (PostgreSQL veritabanı, FastAPI backend ve React frontend) aya�
 
 ```bash
 # Depoyu klonlayın ve dizine girin
-git clone https://github.com/Sabahattin/ai-based-development-lecture-project.git
-cd ai-based-development-lecture-project
+git clone https://github.com/HsHappy/smart-expense-splitter.git
+cd smart-expense-splitter
 
-# Ortam değişkenlerini hazırlayın
+# Ortam değişkenlerini hazırlayın (Windows CMD için: copy .env.example .env)
 cp .env.example .env
 
 # Konteynerleri derleyin ve başlatın
@@ -244,8 +245,8 @@ docker compose run --rm backend sh -c "ruff check . && ruff format --check . && 
 
 **Sonuç Özeti:**
 - `ruff check .`: 0 hata
-- `ruff format --check .`: 45 dosya biçimlendirme kurallarına tam uyumlu
-- `mypy app tests`: 43 kaynak dosyada 0 tip hatası (strict mode)
+- `ruff format --check .`: 46 dosya biçimlendirme kurallarına tam uyumlu
+- `mypy app tests`: 44 kaynak dosyada 0 tip hatası (strict mode)
 - `pytest`: **79 test başarılı**, %92 genel kod kapsamı (domain katmanında %98-%100 kapsam)
 
 ### 6.2 Frontend Test ve Derleme Denetimleri
@@ -258,8 +259,8 @@ docker compose run --rm frontend sh -c "npm run lint && npx tsc --noEmit && npm 
 **Sonuç Özeti:**
 - `eslint src`: 0 lint uyarısı / hatası
 - `tsc --noEmit`: 0 TypeScript tip hatası
-- `vitest`: **20 test başarılı** (para dönüştürücüleri, taslak yönetimi, bakiye paneli, harcama modalı ve defter geçmişi)
-- `vite build`: Üretim paketi 5.4 saniyede sorunsuz derlendi
+- `vitest`: **22 test başarılı** (para dönüştürücüleri, taslak yönetimi, bakiye paneli, harcama modalı ve defter geçmişi)
+- `vite build`: Üretim paketi sorunsuz derlendi
 
 ### 6.3 SonarQube ile Teknik Borç ve Güvenlik Taraması
 
@@ -282,8 +283,8 @@ Ders değerlendirme kriterlerine uygun olarak proje 2 kişilik takım halinde, d
 
 | Geliştirici Rolü | Odaklandığı Dikey Dilimler ve Katkılar |
 |---|---|
-| **Geliştirici A** | - Altyapı ve Docker Compose topolojisi<br>- Domain katmanı: Para matematiği (`money.py`), borç sadeleştirme (`simplifier.py`)<br>- Defter mantığı (`ledger.py`) ve settlement durum makineleri (`settlement.py`)<br>- Kimlik doğrulama, grup ve settlement API'leri ile entegrasyon testleri |
-| **Geliştirici B** | - Doğal dil harcama ayrıştırıcı portu (`ExpenseParser`), LLM ve Fallback adaptörleri<br>- React 18 + TypeScript + Tailwind web arayüzü<br>- Grup paneli, harcama taslağı önizleme modalı, defter geçmişi ve bakiye bileşenleri<br>- Frontend birim/entegrasyon testleri (`vitest`) ve SonarQube yapılandırması |
+| **Geliştirici A (`HsHappy`)** | - Altyapı, Docker Compose ve CI/CD topolojisi (PR #1)<br>- Domain katmanı: Para matematiği (`money.py`), borç sadeleştirme (`simplifier.py`), defter (`ledger.py`) ve settlement durum makineleri (`settlement.py`)<br>- Kimlik doğrulama, grup, harcama defteri ve settlement API'leri ile entegrasyon testleri (PR #2, PR #3)<br>- Mimari temizlik (`dtos.py`), Docker cache optimizasyonu ve dokümantasyon (PR #6) |
+| **Geliştirici B (`tahayucel230`)** | - Doğal dil harcama ayrıştırıcı portu (`ExpenseParser`), LLM ve Fallback adaptörleri ile testleri (PR #4)<br>- React 18 + TypeScript + Tailwind web arayüzü: grup paneli, harcama taslağı önizleme modalı, defter geçmişi, bakiye ve settlement bileşenleri (PR #5)<br>- Frontend birim/bileşen testleri (`vitest`) ve karşılıklı PR kod incelemeleri |
 
 ### GitHub PR Süreci
 - Doğrudan `main` dalına commit atılmamış, özellik dalları (`feat/...`, `fix/...`) üzerinden çalışılmıştır.
@@ -294,4 +295,4 @@ Ders değerlendirme kriterlerine uygun olarak proje 2 kişilik takım halinde, d
 
 ## 8. Lisans
 
-Bu proje, Marmara Üniversitesi Yapay Zeka Tabanlı Yazılım Geliştirme dersi kapsamında eğitim amaçlı geliştirilmiştir. MIT Lisansı ile lisanslanmıştır.
+Bu proje, İstanbul Medeniyet Üniversitesi Yapay Zeka Tabanlı Yazılım Geliştirme dersi kapsamında eğitim amaçlı geliştirilmiştir. MIT Lisansı ile lisanslanmıştır.
