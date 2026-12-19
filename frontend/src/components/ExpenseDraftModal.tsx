@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Bot, Cpu, Trash2, UserCheck, X } from 'lucide-react';
 import { ExpenseDraft, GroupMemberResponse, SplitParticipantDraft } from '../types/api';
-import { formatKurusToTl, parseTlToKurus } from '../utils/money';
+import { formatKurusInput, formatKurusToTl, parseTlToKurus } from '../utils/money';
 
 interface ExpenseDraftModalProps {
   isOpen: boolean;
@@ -40,11 +40,7 @@ export const ExpenseDraftModal: React.FC<ExpenseDraftModalProps> = ({
       setPaidByUserId(draft.paid_by_user_id || (members.length > 0 ? members[0].user_id : null));
       setParticipants(draft.participants ? [...draft.participants] : []);
 
-      // Format kuruş to TL string without the ' TL' suffix for the input field:
-      const abs = Math.abs(draft.total_amount_kurus);
-      const tl = Math.floor(abs / 100);
-      const cents = (abs % 100).toString().padStart(2, '0');
-      setAmountStr(`${tl},${cents}`);
+      setAmountStr(formatKurusInput(draft.total_amount_kurus));
       setError(null);
 
       if (!dialog.open) {

@@ -69,6 +69,30 @@ jobs:
           name: backend-coverage
           path: backend/coverage.xml
 
+  frontend:
+    name: Frontend Lint, Typecheck & Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        working-directory: ./frontend
+        run: npm install
+
+      - name: Lint, Typecheck, Test & Build
+        working-directory: ./frontend
+        run: |
+          npm run lint
+          npx tsc --noEmit
+          npm test -- --run
+          npm run build
+
   docker-build:
     name: Docker Build Baseline
     runs-on: ubuntu-latest
@@ -82,5 +106,5 @@ jobs:
       - name: Validate Docker Compose Config
         run: docker compose config
 
-      - name: Build backend image
-        run: docker compose build backend
+      - name: Build backend and frontend images
+        run: docker compose build backend frontend

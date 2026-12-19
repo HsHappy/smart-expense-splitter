@@ -19,6 +19,7 @@ venv/
 htmlcov/
 .coverage
 coverage.xml
+**/coverage.xml
 
 # Node / Frontend
 node_modules/
@@ -26,6 +27,8 @@ frontend/dist/
 frontend/.vite/
 playwright-report/
 test-results/
+coverage/
+**/coverage/
 
 # SonarQube
 .scannerwork/
